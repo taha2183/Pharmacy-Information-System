@@ -286,4 +286,93 @@ public class PharmacyController {
     public record PurchaseInput(int supplierId,String purchaseDate,List<PurchaseLine> items){}
     public record SaleLine(int medicineId,int quantity){}
     public record SaleInput(List<SaleLine> items,String paymentMethod){}
+    @GetMapping("/reports/expiration")
+    public List<Map<String,Object>> expirationReport() throws SQLException {
+        List<Map<String,Object>> out = new ArrayList<>();
+        String q = """
+            SELECT m.name medicineName, b.batch_number batchNumber,
+                   b.quantity quantity, b.expiry_date expiryDate,
+                   CASE
+                     WHEN b.expiry_date < date('now') THEN 'EXPIRED'
+                     WHEN b.expiry_date <= date('now','+30 days') THEN 'EXPIRING SOON'
+                     ELSE 'VALID'
+                   END status
+            FROM batches b
+            JOIN medicines m ON m.id=b.medicine_id
+            WHERE b.quantity > 0
+              AND b.expiry_date <= date('now','+30 days')
+            ORDER BY b.expiry_date
+            """;
+        try (Connection c=db.connection();
+             PreparedStatement p=c.prepareStatement(q);
+             ResultSet r=p.executeQuery()) {
+            while(r.next()) {
+                Map<String,Object> item = new LinkedHashMap<>();
+                item.put("medicineName",r.getString("medicineName"));
+                item.put("batchNumber",r.getString("batchNumber"));
+                item.put("quantity",r.getInt("quantity"));
+                item.put("expiryDate",r.getString("expiryDate"));
+                item.put("status",r.getString("status"));
+                out.add(item);
+            }
+        }
+        return out;
+    }
+
+    @GetMapping("/reports/inventory")
+    public List<Map<String,Object>> inventoryReport() throws SQLException {
+        List<Map<String,Object>> out = new ArrayList<>();
+        String q = """
+            SELECT m.name medicineName, m.barcode barcode,
+                   COALESCE(SUM(CASE WHEN b.expiry_date >= date('now')
+                                     THEN b.quantity ELSE 0 END),0) availableStock
+            FROM medicines m
+            LEFT JOIN batches b ON b.medicine_id=m.id
+            GROUP BY m.id
+            ORDER BY m.name
+            """;
+        try (Connection c=db.connection();
+             PreparedStatement p=c.prepareStatement(q);
+             ResultSet r=p.executeQuery()) {
+            while(r.next()) {
+                Map<String,Object> item = new LinkedHashMap<>();
+                item.put("medicineName",r.getString("medicineName"));
+                item.put("barcode",Objects.toString(r.getString("barcode"),""));
+                item.put("availableStock",r.getInt("availableStock"));
+                item.put("outOfStock",r.getInt("availableStock")==0);
+                out.add(item);
+            }
+        }
+        return out;
+    }
+
+    @GetMapping("/reports/purchases")
+    public List<Map<String,Object>> purchaseReport() throws SQLException {
+        List<Map<String,Object>> out = new ArrayList<>();
+        String q = """
+            SELECT p.id purchaseId, p.purchase_date purchaseDate,
+                   s.name supplierName, p.total_cost totalCost,
+                   GROUP_CONCAT(m.name || ' (' || pi.quantity || ')', ', ') items
+            FROM purchases p
+            JOIN suppliers s ON s.id=p.supplier_id
+            LEFT JOIN purchase_items pi ON pi.purchase_id=p.id
+            LEFT JOIN medicines m ON m.id=pi.medicine_id
+            GROUP BY p.id
+            ORDER BY p.purchase_date DESC, p.id DESC
+            """;
+        try (Connection c=db.connection();
+             PreparedStatement p=c.prepareStatement(q);
+             ResultSet r=p.executeQuery()) {
+            while(r.next()) {
+                Map<String,Object> item = new LinkedHashMap<>();
+                item.put("purchaseId",r.getInt("purchaseId"));
+                item.put("purchaseDate",r.getString("purchaseDate"));
+                item.put("supplierName",r.getString("supplierName"));
+                item.put("items",Objects.toString(r.getString("items"),""));
+                item.put("totalCost",r.getDouble("totalCost"));
+                out.add(item);
+            }
+        }
+        return out;
+    }
 }

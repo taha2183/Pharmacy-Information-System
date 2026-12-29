@@ -10,7 +10,33 @@
 <section data-roles="ADMIN,PHARMACIST"><h2>Receive medicine batch</h2><form id="batchForm" class="grid"><select name="medicineId" id="batchMedicine" required></select><input name="batchNumber" placeholder="Batch number" required><input name="quantity" type="number" min="1" placeholder="Quantity" required><input name="expiryDate" type="date" required><input name="purchasePrice" type="number" min="0" step=".01" placeholder="Purchase unit cost" required><button>Receive batch</button></form><p id="batchMsg" class="msg"></p></section>
 <section data-roles="ADMIN,PHARMACIST"><h2>Record purchase (multiple items)</h2><form id="purchaseForm"><div class="grid"><select name="supplierId" id="purchaseSupplier" required></select><input name="purchaseDate" type="date" id="purchaseDate" required></div><div id="purchaseLines"></div><div class="row-actions"><button type="button" class="secondary" id="addPurchaseLine">+ Add purchase item</button><button type="submit">Save complete purchase</button></div></form><p id="purchaseMsg" class="msg"></p></section>
 <section><h2>Record sale (multiple items)</h2><form id="saleForm"><div class="grid"><select name="paymentMethod"><option>CASH</option><option>CARD</option></select></div><div id="saleLines"></div><div class="row-actions"><button type="button" class="secondary" id="addSaleLine">+ Add sale item</button><button type="submit">Complete sale</button></div></form><p id="saleMsg" class="msg"></p></section>
-<section data-roles="ADMIN,PHARMACIST"><h2>Current medicine batches</h2><button type="button" class="secondary" id="reloadBatches">Refresh batch list</button><table><thead><tr><th>Medicine</th><th>Batch</th><th>Quantity</th><th>Expiry</th><th>Purchase cost</th></tr></thead><tbody id="batchRows"></tbody></table></section>
+<section data-roles="ADMIN,PHARMACIST"><h2>Current medicine batches</h2><button type="button" class="secondary" id="reloadBatches">Refresh batch list</button><table><thead><tr><th>Medicine</th><th>Batch</th><th>Quantity</th><th>Expiry</th><th>Purchase cost</th></tr></thead><tbody id="batchRows"></tbody></table></section><section data-roles="ADMIN,PHARMACIST">
+<h2>Reports</h2>
+<div class="grid">
+<button type="button" onclick="loadExpirationReport()">Expiration Report</button>
+<button type="button" onclick="loadInventoryReport()">Inventory Report</button>
+<button type="button" onclick="loadPurchaseReport()">Purchase Report</button>
+</div>
+<p id="reportMsg" class="msg"></p>
+
+<h3>Expiration Report</h3>
+<table>
+<thead><tr><th>Medicine</th><th>Batch</th><th>Quantity</th><th>Expiry Date</th><th>Status</th></tr></thead>
+<tbody id="expirationRows"></tbody>
+</table>
+
+<h3>Inventory Report</h3>
+<table>
+<thead><tr><th>Medicine</th><th>Barcode</th><th>Stock</th><th>Status</th></tr></thead>
+<tbody id="inventoryRows"></tbody>
+</table>
+
+<h3>Purchase Report</h3>
+<table>
+<thead><tr><th>Purchase ID</th><th>Date</th><th>Supplier</th><th>Items</th><th>Total</th></tr></thead>
+<tbody id="purchaseRows"></tbody>
+</table>
+</section>
 </div><!-- appContent -->
 </main><script>
 const $=id=>document.getElementById(id);let token=sessionStorage.getItem('pharmacyToken')||'';let currentUser=null;
@@ -32,5 +58,44 @@ function addSaleLine(){const d=document.createElement('div');d.className='line s
 $('addPurchaseLine').onclick=addPurchaseLine;$('addSaleLine').onclick=addSaleLine;$('purchaseDate').value=new Date().toISOString().slice(0,10);$('purchaseForm').onsubmit=async e=>{e.preventDefault();try{const items=[...document.querySelectorAll('.purchase-line')].map(d=>({medicineId:+d.querySelector('select').value,quantity:+d.querySelector('.qty').value,unitCost:+d.querySelector('.cost').value,batchNumber:d.querySelector('.batch').value,expiryDate:d.querySelector('.expiry').value}));if(!items.length)throw Error('Add at least one purchase item.');await api('/purchases',{method:'POST',body:JSON.stringify({supplierId:+$('purchaseSupplier').value,purchaseDate:$('purchaseDate').value,items})});$('purchaseMsg').textContent='Purchase recorded; all item stocks updated.';$('purchaseLines').innerHTML='';addPurchaseLine();await refresh()}catch(x){$('purchaseMsg').textContent=x.message}};
 $('saleForm').onsubmit=async e=>{e.preventDefault();try{const items=[...document.querySelectorAll('.sale-line')].map(d=>({medicineId:+d.querySelector('select').value,quantity:+d.querySelector('.qty').value}));if(!items.length)throw Error('Add at least one sale item.');await api('/sales',{method:'POST',body:JSON.stringify({paymentMethod:new FormData(e.target).get('paymentMethod'),items})});$('saleMsg').textContent='Sale completed; stock deducted using earliest-expiry-first.';$('saleLines').innerHTML='';addSaleLine();await refresh()}catch(x){$('saleMsg').textContent=x.message}};
 async function loadBatches(){try{const a=await api('/batches');$('batchRows').innerHTML=a.map(b=>`<tr><td>${esc(b.medicineName)}</td><td>${esc(b.batchNumber)}</td><td>${b.quantity}</td><td>${esc(b.expiryDate)}</td><td>${Number(b.purchasePrice).toFixed(2)}</td></tr>`).join('')}catch(e){$('batchRows').innerHTML='<tr><td colspan="5">Batch listing unavailable.</td></tr>'}}$('reloadBatches').onclick=loadBatches;
-(async()=>{if(token){try{currentUser=await api('/session');applyRole();await refresh();addPurchaseLineIfAllowed();addSaleLine();}catch(e){token='';sessionStorage.removeItem('pharmacyToken');}}})();
+(async()=>{if(token){try{currentUser=await api('/session');applyRole();await refresh();addPurchaseLineIfAllowed();addSaleLine();}catch(e){token='';sessionStorage.removeItem('pharmacyToken');}}})();async function loadExpirationReport(){
+try{
+const data=await api('/reports/expiration');
+$('expirationRows').innerHTML=data.map(x=>`<tr>
+<td>${esc(x.medicineName)}</td>
+<td>${esc(x.batchNumber)}</td>
+<td>${x.quantity}</td>
+<td>${esc(x.expiryDate)}</td>
+<td>${esc(x.status)}</td>
+</tr>`).join('');
+$('reportMsg').textContent='Expiration report loaded.';
+}catch(e){$('reportMsg').textContent=e.message;}
+}
+
+async function loadInventoryReport(){
+try{
+const data=await api('/reports/inventory');
+$('inventoryRows').innerHTML=data.map(x=>`<tr>
+<td>${esc(x.medicineName)}</td>
+<td>${esc(x.barcode)}</td>
+<td>${x.availableStock}</td>
+<td>${x.outOfStock?'Out of Stock':'Available'}</td>
+</tr>`).join('');
+$('reportMsg').textContent='Inventory report loaded.';
+}catch(e){$('reportMsg').textContent=e.message;}
+}
+
+async function loadPurchaseReport(){
+try{
+const data=await api('/reports/purchases');
+$('purchaseRows').innerHTML=data.map(x=>`<tr>
+<td>${x.purchaseId}</td>
+<td>${esc(x.purchaseDate)}</td>
+<td>${esc(x.supplierName)}</td>
+<td>${esc(x.items)}</td>
+<td>${Number(x.totalCost).toFixed(2)}</td>
+</tr>`).join('');
+$('reportMsg').textContent='Purchase report loaded.';
+}catch(e){$('reportMsg').textContent=e.message;}
+}
 </script></body></html>

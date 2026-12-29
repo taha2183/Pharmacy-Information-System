@@ -24,6 +24,8 @@ public class RoleAuthorizationInterceptor implements HandlerInterceptor {
             allowed=Set.of("ADMIN","PHARMACIST").contains(role);
         else if (path.equals("/api/purchases")) allowed=Set.of("ADMIN","PHARMACIST").contains(role);
         else if (path.equals("/api/sales")) allowed=Set.of("ADMIN","PHARMACIST","CASHIER").contains(role);
+        else if (path.startsWith("/api/reports/"))
+    allowed=Set.of("ADMIN","PHARMACIST").contains(role);
         else if (path.equals("/api/dashboard")) allowed=true;
         else allowed=false;
         if (!allowed) { reject(res,403,"Your role does not have permission to perform this action."); return false; }
