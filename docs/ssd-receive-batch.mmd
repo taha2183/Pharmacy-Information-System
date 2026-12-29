@@ -1,0 +1,11 @@
+sequenceDiagram
+actor Pharmacist
+participant "Pharmacy Information System" as System
+Pharmacist->>System: receiveBatch(medicineId, batchNumber, quantity, expiryDate, purchasePrice)
+System->>System: validate medicine, positive quantity, expiry date
+alt valid batch
+ System->>System: persist batch and update stock
+ System-->>Pharmacist: batchReceived(newStock)
+else invalid batch
+ System-->>Pharmacist: showValidationError()
+end

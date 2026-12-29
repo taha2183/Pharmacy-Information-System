@@ -1,0 +1,10 @@
+sequenceDiagram
+actor Pharmacist
+participant "Pharmacy Information System" as System
+Pharmacist->>System: enterMedicine(name, barcode, unitPrice, prescriptionRequired)
+System->>System: validate required fields and price
+alt valid and barcode unique
+ System-->>Pharmacist: medicineCreated(medicineId)
+else invalid or duplicate barcode
+ System-->>Pharmacist: showValidationError()
+end

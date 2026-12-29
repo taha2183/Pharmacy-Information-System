@@ -1,0 +1,29 @@
+classDiagram
+class Pharmacy { +int pharmacyId +String name +String address +String phone }
+class User { +int userId +String fullName +String username +String role +String status }
+class Customer { +int customerId +String fullName +String phone }
+class Medicine { +int medicineId +String name +String barcode +decimal unitPrice +boolean prescriptionRequired }
+class Category { +int categoryId +String name +String description }
+class MedicineBatch { +int batchId +String batchNumber +int quantity +Date expiryDate +decimal purchasePrice }
+class Supplier { +int supplierId +String name +String phone +String address }
+class Purchase { +int purchaseId +Date purchaseDate +decimal totalCost +String status }
+class PurchaseItem { +int purchaseItemId +int quantity +decimal unitCost }
+class Sale { +int saleId +Date saleDate +decimal totalAmount +String paymentMethod }
+class SaleItem { +int saleItemId +int quantity +decimal unitPrice +decimal lineTotal }
+class Prescription { +int prescriptionId +Date prescriptionDate +String doctorName +String status }
+class PrescriptionItem { +int prescriptionItemId +String dosage +int quantity }
+Pharmacy "1" --> "1..*" User
+Pharmacy "1" --> "0..*" Customer
+Category "1" --> "0..*" Medicine
+Medicine "1" --> "0..*" MedicineBatch
+Supplier "1" --> "0..*" Purchase
+Purchase "1" *-- "1..*" PurchaseItem
+Medicine "1" --> "0..*" PurchaseItem
+User "1" --> "0..*" Sale
+Customer "0..1" --> "0..*" Sale
+Sale "1" *-- "1..*" SaleItem
+Medicine "1" --> "0..*" SaleItem
+Customer "1" --> "0..*" Prescription
+Prescription "1" *-- "1..*" PrescriptionItem
+Medicine "1" --> "0..*" PrescriptionItem
+Sale "0..1" --> "0..1" Prescription

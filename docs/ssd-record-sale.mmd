@@ -1,0 +1,12 @@
+sequenceDiagram
+actor Pharmacist
+participant "Pharmacy Information System" as System
+Pharmacist->>System: recordSale(items, paymentMethod)
+System->>System: validate item quantities and available non-expired stock
+alt all items available
+ System->>System: create sale and sale items
+ System->>System: deduct stock from earliest-expiry batches
+ System-->>Pharmacist: saleCompleted(totalAmount, saleId)
+else insufficient stock or invalid item
+ System-->>Pharmacist: rejectSale(reason)
+end
